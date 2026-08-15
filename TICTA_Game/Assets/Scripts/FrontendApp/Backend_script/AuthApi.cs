@@ -9,8 +9,11 @@ using UnityEngine.Networking;
 public class AuthApi : MonoBehaviour
 {
     [Header("Backend")]
-    [Tooltip("URL ของ backend — ตอนเทสต์ใน Editor/PC ใช้ http://localhost:3000")]
+    [Tooltip("ใช้เฉพาะตอนรันใน Editor/PC (dev คือ http://localhost:3000) " +
+             "WebGL build ไม่สนใจค่านี้ ยิง same-origin เสมอ — ดู ApiConfig.cs")]
     [SerializeField] private string baseUrl = "http://localhost:3000";
+
+    private string Url(string path) => ApiConfig.Url(baseUrl, path);
 
     // สมัครสมาชิก
     public void Register(string name, string email, string password,
@@ -22,7 +25,7 @@ public class AuthApi : MonoBehaviour
             email = email,
             password = password
         });
-        StartCoroutine(PostJson(baseUrl + "/api/auth/register", json, onSuccess, onError));
+        StartCoroutine(PostJson(Url("/api/auth/register"), json, onSuccess, onError));
     }
 
     // เข้าสู่ระบบ
@@ -34,7 +37,22 @@ public class AuthApi : MonoBehaviour
             email = email,
             password = password
         });
-        StartCoroutine(PostJson(baseUrl + "/api/auth/login", json, onSuccess, onError));
+        StartCoroutine(PostJson(Url("/api/auth/login"), json, onSuccess, onError));
+    }
+
+    // ดึงข้อมูล profile ของ user มาแสดง
+    public void GetProfile(string userId,
+        Action<ProfileData> onSuccess, Action<string> onError)
+    {
+        StartCoroutine(SendProfile("GET", Url("/api/users/" + userId), null, onSuccess, onError));
+    }
+
+    // บันทึกข้อมูล profile ที่แก้แล้วขึ้น backend
+    public void UpdateProfile(string userId, ProfileData data,
+        Action<ProfileData> onSuccess, Action<string> onError)
+    {
+        string json = JsonUtility.ToJson(data);
+        StartCoroutine(SendProfile("PUT", Url("/api/users/" + userId), json, onSuccess, onError));
     }
 
     // ยิง POST พร้อม body เป็น JSON แล้วเรียก callback ตามผลลัพธ์
@@ -55,6 +73,36 @@ public class AuthApi : MonoBehaviour
             if (req.result == UnityWebRequest.Result.Success)
             {
                 AuthResponse res = JsonUtility.FromJson<AuthResponse>(text);
+                onSuccess?.Invoke(res);
+            }
+            else
+            {
+                onError?.Invoke(ExtractError(req, text));
+            }
+        }
+    }
+
+    // ยิง request สำหรับ profile (GET ไม่มี body / PUT มี body) แล้ว parse เป็น ProfileData
+    private IEnumerator SendProfile(string method, string url, string json,
+        Action<ProfileData> onSuccess, Action<string> onError)
+    {
+        using (UnityWebRequest req = new UnityWebRequest(url, method))
+        {
+            if (!string.IsNullOrEmpty(json))
+            {
+                byte[] body = Encoding.UTF8.GetBytes(json);
+                req.uploadHandler = new UploadHandlerRaw(body);
+            }
+            req.downloadHandler = new DownloadHandlerBuffer();
+            req.SetRequestHeader("Content-Type", "application/json");
+
+            yield return req.SendWebRequest();
+
+            string text = req.downloadHandler != null ? req.downloadHandler.text : "";
+
+            if (req.result == UnityWebRequest.Result.Success)
+            {
+                ProfileData res = JsonUtility.FromJson<ProfileData>(text);
                 onSuccess?.Invoke(res);
             }
             else

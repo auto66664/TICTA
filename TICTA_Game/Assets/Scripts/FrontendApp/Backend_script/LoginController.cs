@@ -17,6 +17,7 @@ public class LoginController : MonoBehaviour
     [SerializeField] private Button loginButton;
 
     [Header("Navigation")]
+    [SerializeField] private PageManager pageManager;       // ลาก _UIController ใส่ (แนะนำ)
     [SerializeField] private GameObject loginPage;          // หน้านี้ (ปิดเมื่อสำเร็จ)
     [SerializeField] private GameObject homePage;           // ไปหน้านี้เมื่อสำเร็จ
 
@@ -57,14 +58,20 @@ public class LoginController : MonoBehaviour
 
     private void SaveSession(AuthResponse res)
     {
-        PlayerPrefs.SetString("userId", res.id);
-        PlayerPrefs.SetString("userName", res.name);
-        PlayerPrefs.SetString("userEmail", res.email);
-        PlayerPrefs.Save();
+        // BeginSession ล้าง cache ของบัญชีก่อนหน้าให้ก่อนเสมอ — ดูเหตุผลใน UserSession.cs
+        UserSession.BeginSession(res);
     }
 
     private void GoToHome()
     {
+        // ผ่าน PageManager เพื่อให้แถบเมนูล่างกลับมาโชว์ด้วย
+        if (pageManager != null && homePage != null)
+        {
+            pageManager.ShowPage(homePage);
+            return;
+        }
+
+        // สำรอง: ถ้ายังไม่ได้ลาก PageManager ใส่ ก็ยังเข้าหน้า Home ได้เหมือนเดิม
         if (loginPage != null) loginPage.SetActive(false);
         if (homePage != null) homePage.SetActive(true);
     }
